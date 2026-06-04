@@ -2,8 +2,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: catalogo-api
+  namespace: default
   annotations:
-    # diz ao k3s que é o Traefik quem cuida deste Ingress
     traefik.ingress.kubernetes.io/router.entrypoints: web
 spec:
   ingressClassName: traefik
@@ -16,4 +16,4 @@ spec:
               service:
                 name: catalogo-api
                 port:
-                  number: 80        # a porta do Service (não a do container)
+                  number: 80
