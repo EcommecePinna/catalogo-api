@@ -3,19 +3,19 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
 EXPOSE 8080
 
-# Estágio 2: SDK para compilação e restauração
+# Estágio 2: SDK para restaurar e compilar
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY ["CatalogoApi.csproj", "."]
 RUN dotnet restore "CatalogoApi.csproj"
 COPY . .
-RUN dotnet publish "CatalogoApi.csproj" -c Release -o /app/build
+RUN dotnet build "CatalogoApi.csproj" -c Release --no-restore
 
-# Estágio 3: Publicação dos arquivos (AQUI ESTAVA O ERRO)
+# Estágio 3: Publicação dos arquivos
 FROM build AS publish
-RUN dotnet publish "CatalogoApi.csproj" -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "CatalogoApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-build
 
-# Estágio 4: Imagem final limpa e otimizada
+# Estágio 4: Imagem final limpa
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
