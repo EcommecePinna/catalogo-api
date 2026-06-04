@@ -24,3 +24,11 @@ jobs:
 
       - name: Push pro GHCR
         run: docker push ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }}
+
+      - name: Deploy no k3s
+        run: |
+          export KUBECONFIG=/home/github-runner/.kube/config
+          kubectl set image deployment/catalogo-api \
+            catalogo-api=ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }} \
+            -n default
+          kubectl rollout status deployment/catalogo-api -n default --timeout=120s
