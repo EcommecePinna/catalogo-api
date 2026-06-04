@@ -4,7 +4,7 @@ using CatalogoApi.Models;
 namespace CatalogoApi.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("[controller]")]
 public class ProdutoController : ControllerBase
 {
     private static readonly List<Produto> Produtos = new()
