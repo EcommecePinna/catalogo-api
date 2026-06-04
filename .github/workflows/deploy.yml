@@ -22,6 +22,14 @@ jobs:
       - name: Build da imagem
         run: docker build -t ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }} .
 
+      - name: Scan da imagem com Trivy (falha em CRITICAL/HIGH)
+        run: |
+          trivy image \
+            --severity CRITICAL,HIGH \
+            --exit-code 1 \
+            --ignore-unfixed \
+            ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }}
+            
       - name: Push pro GHCR
         run: docker push ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }}
 
