@@ -19,7 +19,7 @@ spec:
         - name: ghcr-secret
       containers:
         - name: catalogo-api
-          image: ghcr.io/ecommecepinna/catalogo-api-image:0.0.4
+          image: ghcr.io/ecommecepinna/catalogo-api-image:__VERSION__
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
