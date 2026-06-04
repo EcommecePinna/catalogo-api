@@ -1,21 +1,26 @@
 name: CI/CD Catalogo
 
-# Gatilho: roda quando houver push na branch main
 on:
   push:
-    branches:
-      - main
+    tags:
+      - 'v*'
 
 jobs:
-  build:
-    # roda no SEU runner (o vps-pinna), não na nuvem do GitHub
+  build-push:
     runs-on: self-hosted
-
     steps:
-      # 1. baixa o código do repositório pro runner
       - name: Checkout do código
         uses: actions/checkout@v4
 
-      # 2. builda a imagem usando seu Dockerfile (contexto = raiz)
-      - name: Build da imagem Docker
-        run: docker build -t catalogo-api-image:ci-test .
+      - name: Extrair versão da tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+
+      - name: Login no GHCR
+        run: echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Build da imagem
+        run: docker build -t ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }} .
+
+      - name: Push pro GHCR
+        run: docker push ghcr.io/ecommecepinna/catalogo-api-image:${{ steps.version.outputs.VERSION }}
