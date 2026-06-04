@@ -36,7 +36,8 @@ jobs:
       - name: Deploy no k3s
         run: |
           export KUBECONFIG=/home/github-runner/.kube/config
+          kubectl apply -f k8s/namespace.yaml
           sed "s|__VERSION__|${{ steps.version.outputs.VERSION }}|g" k8s/deployment.yaml | kubectl apply -f -
           kubectl apply -f k8s/service.yaml
           kubectl apply -f k8s/ingress.yaml
-          kubectl rollout status deployment/catalogo-api -n default --timeout=120s
+          kubectl rollout status deployment/catalogo-api -n ecommerce --timeout=120s

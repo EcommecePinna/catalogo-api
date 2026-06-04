@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: catalogo-api
-  namespace: default
+  namespace: ecommerce
   labels:
     app: catalogo-api
 spec:
