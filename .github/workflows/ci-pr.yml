@@ -10,7 +10,7 @@ jobs:
     runs-on: self-hosted
     steps:
       - name: Checkout do código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Build (inclui testes via estágio test do Dockerfile)
         run: docker build -t catalogo-api-image:pr-${{ github.event.pull_request.number }} .
