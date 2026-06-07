@@ -9,6 +9,9 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks(); 
 
+// 1. Adiciona o serviço de HTTP logging
+builder.Services.AddHttpLogging(options => { });
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -20,6 +23,9 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/openapi/v1.json", "My API V1");
     });
 }
+
+// 2. Ativa o middleware de HTTP logging
+app.UseHttpLogging();
 
 // app.UseHttpsRedirection();
 app.UseAuthorization();
