@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGEM: ghcr.io/ecommercepinna/catalogo-api
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: read # permite consultar o resultado da esteira de verificacao
+      packages: write # permite gravar a imagem no GHCR
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Conferir a versao
+        id: versao
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::A tag deve ter o formato v1.2.3"
+            exit 1
+          fi
+          echo "numero=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Conferir se o codigo esta na main e foi aprovado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          COMMIT=$(git rev-parse HEAD)
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "::error::A tag deve apontar para um commit da main"
+            exit 1
+          fi
+          RESULTADO=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/check-runs?check_name=verificar" --jq '.check_runs[0].conclusion')
+          if [ "$RESULTADO" != "success" ]; then
+            echo "::error::A esteira de verificacao ainda nao aprovou este commit"
+            exit 1
+          fi
+
+      - name: Instalar o Trivy
+        uses: ./.github/actions/instalar-trivy
+
+      - name: Preparar o Docker para x86 e Arm
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Montar e analisar cada imagem
+        run: |
+          for ARQUITETURA in amd64 arm64; do
+            docker buildx build --platform "linux/$ARQUITETURA" --load -t "catalogo-api:$ARQUITETURA" .
+            trivy image --scanners vuln,secret --severity HIGH,CRITICAL \
+              --ignore-unfixed --exit-code 1 "catalogo-api:$ARQUITETURA"
+          done
+
+      - name: Entrar no GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Publicar a imagem
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGEM }}:${{ steps.versao.outputs.numero }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.versao.outputs.numero }}
+            org.opencontainers.image.revision=${{ github.sha }}
