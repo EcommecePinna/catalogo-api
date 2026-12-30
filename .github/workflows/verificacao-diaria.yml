@@ -1,0 +1,86 @@
+name: Verificacao diaria
+
+on:
+  schedule:
+    - cron: "17 11 * * *" # 08:17 em Sao Paulo; o GitHub usa o horario UTC
+  workflow_dispatch:
+    inputs:
+      testar_aviso:
+        description: Enviar um aviso de teste
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read # permite ler a imagem no GHCR
+
+env:
+  IMAGEM: ghcr.io/ecommercepinna/catalogo-api
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # traz as tags, para descobrir a ultima versao
+          persist-credentials: false
+
+      - name: Instalar o Trivy
+        uses: ./.github/actions/instalar-trivy
+
+      - name: Analisar a ultima versao publicada
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        run: |
+          TAG=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
+          VERSAO="${TAG#v}"
+          echo "VERSAO=$VERSAO" >> "$GITHUB_ENV"
+
+          for ARQUITETURA in amd64 arm64; do
+            trivy image --platform "linux/$ARQUITETURA" --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed \
+              --format json --output "$ARQUITETURA.json" "$IMAGEM:$VERSAO"
+          done
+
+          jq -r '.Results[]?.Vulnerabilities[]?
+            | "\(.VulnerabilityID) (\(.Severity)): \(.PkgName) \(.InstalledVersion), corrigida em \(.FixedVersion)"' \
+            amd64.json arm64.json | sort -u > cves.txt
+
+          if [ -s cves.txt ]; then
+            cat cves.txt
+            echo "::error::A imagem $VERSAO tem vulnerabilidades com correcao disponivel"
+            exit 1
+          fi
+          echo "Nenhuma vulnerabilidade alta ou critica com correcao na versao $VERSAO"
+
+      - name: Avisar no Telegram e no Discord
+        if: failure() || inputs.testar_aviso
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TESTE: ${{ inputs.testar_aviso }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -s cves.txt ]; then
+            TITULO="Catalogo $VERSAO: vulnerabilidade na imagem publicada"
+          elif [ "$TESTE" = "true" ]; then
+            TITULO="Catalogo $VERSAO: aviso de teste, nenhuma acao necessaria"
+          else
+            TITULO="Catalogo: a verificacao diaria da imagem falhou"
+          fi
+          touch cves.txt
+          TEXTO=$(printf '%s\n%s\n\nDetalhes: %s' "$TITULO" "$(head -n 10 cves.txt)" "$EXECUCAO")
+
+          ERRO=0
+          curl -sS --fail -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=$TEXTO" || { echo "::error::Falha ao avisar no Telegram"; ERRO=1; }
+          jq -n --arg texto "$TEXTO" '{content: $texto, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail -o /dev/null -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK_URL" \
+            || { echo "::error::Falha ao avisar no Discord"; ERRO=1; }
+          exit $ERRO
