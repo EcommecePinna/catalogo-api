@@ -1,0 +1,18 @@
+name: Instalar o Trivy
+description: Baixa uma versao fixa do Trivy e confere a integridade do arquivo
+
+runs:
+  using: composite
+  steps:
+    - name: Baixar e conferir
+      shell: bash
+      env:
+        TRIVY_VERSION: 0.77.0
+        TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+      run: |
+        mkdir -p "$RUNNER_TEMP/trivy"
+        cd "$RUNNER_TEMP/trivy"
+        curl --proto '=https' --tlsv1.2 -sSfL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+        echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check
+        tar -xzf trivy.tar.gz trivy
+        echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
