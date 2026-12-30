@@ -12,7 +12,7 @@ runs:
       run: |
         mkdir -p "$RUNNER_TEMP/trivy"
         cd "$RUNNER_TEMP/trivy"
-        curl -sSfL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+        curl --proto '=https' --tlsv1.2 -sSfL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
         echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check
         tar -xzf trivy.tar.gz trivy
         echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
