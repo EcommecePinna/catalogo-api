@@ -19,6 +19,8 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      numero: ${{ steps.versao.outputs.numero }}
     permissions:
       contents: read
       checks: read # permite consultar o resultado da esteira de verificacao
@@ -86,3 +88,47 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.versao.outputs.numero }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+  atualizar-gitops:
+    needs: publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {} # nao usa o token deste repositorio
+    steps:
+      - name: Gerar o token temporario do oci-gitops
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: daniel-pinna
+          repositories: oci-gitops
+          permission-contents: write
+
+      - name: Baixar o oci-gitops
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: daniel-pinna/oci-gitops
+          ref: main
+          token: ${{ steps.token.outputs.token }}
+
+      - name: Trocar a versao do Catalogo
+        env:
+          NUMERO: ${{ needs.publicar.outputs.numero }}
+          ROBO: ${{ steps.token.outputs.app-slug }}[bot]
+        run: |
+          ARQUIVO=apps/catalogo/kustomization.yaml
+          sed -i -E "s/^( *newTag: ).*/\1$NUMERO/" "$ARQUIVO"
+          if ! kubectl kustomize apps/catalogo | grep -q "image: $IMAGEM:$NUMERO$"; then
+            echo "::error::A versao nao foi aplicada em $ARQUIVO"
+            exit 1
+          fi
+          if git diff --quiet; then
+            echo "O oci-gitops ja esta na versao $NUMERO"
+            exit 0
+          fi
+          git config user.name "$ROBO"
+          git config user.email "$ROBO@users.noreply.github.com"
+          git commit -am "deploy: catalogo $NUMERO"
+          git pull --rebase
+          git push
