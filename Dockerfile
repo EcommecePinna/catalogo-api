@@ -1,5 +1,5 @@
 # Estagio 1: compilar e publicar, na arquitetura da maquina da esteira
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/CatalogoApi/CatalogoApi.csproj CatalogoApi/
 RUN dotnet restore CatalogoApi/CatalogoApi.csproj
