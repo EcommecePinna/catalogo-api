@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.HttpLogging;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -9,8 +11,20 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks(); 
 
-// 1. Adiciona o serviço de HTTP logging
-builder.Services.AddHttpLogging(options => { });
+// 1. Registra cada requisição em uma única linha, com o corpo recebido e o devolvido.
+//    Cabeçalhos e query string ficam de fora, porque podem conter dados sensíveis.
+builder.Services.AddHttpLogging(options =>
+{
+    options.LoggingFields = HttpLoggingFields.RequestMethod
+        | HttpLoggingFields.RequestPath
+        | HttpLoggingFields.RequestBody
+        | HttpLoggingFields.ResponseStatusCode
+        | HttpLoggingFields.ResponseBody
+        | HttpLoggingFields.Duration;
+    options.RequestBodyLogLimit = 4096;
+    options.ResponseBodyLogLimit = 4096;
+    options.CombineLogs = true;
+});
 
 var app = builder.Build();
 
@@ -31,6 +45,8 @@ app.UseHttpLogging();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+
+// A verificação de saúde roda a cada poucos segundos e não precisa de registro
+app.MapHealthChecks("/health").WithHttpLogging(HttpLoggingFields.None);
 
 app.Run();
