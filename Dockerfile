@@ -7,7 +7,7 @@ COPY src/ .
 RUN dotnet publish CatalogoApi/CatalogoApi.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 # Estagio 2: imagem final, so com o runtime e sem usuario root
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app/publish .
 USER $APP_UID
